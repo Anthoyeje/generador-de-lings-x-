@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Pro - Link Generator</title>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+        import { getDatabase, ref, push, set, get } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAtFgPIvLEjuAxQKpOLJgdCImAyeIgf15Q",
+            authDomain: "tony-amigo-ia-2025.firebaseapp.com",
+            databaseURL: "https://tony-amigo-ia-2025-default-rtdb.firebaseio.com",
+            projectId: "tony-amigo-ia-2025",
+            storageBucket: "tony-amigo-ia-2025.firebasestorage.app",
+            messagingSenderId: "939407433963",
+            appId: "1:939407433963:web:f08b62ce315e7a7a115eae"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let progressInterval;
+        let linksCreados = parseInt(localStorage.getItem('linksCreados') || '0');
+
+        function getColorHex(colorName) {
+            const colors = {
+                'rojo': '#FF0000',
+                'azul': '#0000FF',
+                'verde': '#008000',
+                'amarillo': '#FFFF00',
+                'rosa': '#FF69B4',
+                'morado': '#800080',
+                'naranja': '#FFA500',
+                'blanco': '#FFFFFF',
+                'lila': '#C8A2C8',
+                'turquesa': '#40E0D0'
+            };
+            return colors[colorName] || '#ffd700';
+        }
+
+        // Generar código corto
+        function generarCodigoCorto() {
+            const caracteres = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            let codigo = '';
+            for (let i = 0; i < 6; i++) {
+                codigo += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
+            }
+            return codigo;
+        }
+
+        async function crearLink() {
+            const colorSelect = document.getElementById('color').value;
+            const colorCustom = document.getElementById('colorCustom').value;
+            const color = colorSelect || colorCustom;
+            const nombre = document.getElementById('nombre').value.trim();
+            const mensaje = document.getElementById('mensaje');
+            const btn = document.getElementById('crearBtn');
+            const progress = document.getElementById('progress');
+
+            if (!color || !nombre) {
+                mostrarNotificacion('⚠️ Por favor, elige un color y escribe un nombre', 'warning');
+                return;
+            }
+
+            btn.style.display = 'none';
+            progress.style.display = 'block';
+            mensaje.innerHTML = '<span class="loading-text">🔮 Creando tu link mágico...</span>';
+            
+            let prog = 0;
+            progressInterval = setInterval(() => {
+                prog += Math.random() * 15;
+                if (prog > 100) prog = 100;
+                progress.style.width = prog + '%';
+                if (prog >= 100) clearInterval(progressInterval);
+            }, 200);
+
+            try {
+                await new Promise(resolve => setTimeout(resolve, 2000));
+
+                const linksRef = ref(db, 'links');
+                const newLinkRef = push(linksRef);
+                const id = newLinkRef.key;
+                const codigoCorto = generarCodigoCorto();
+
+                await set(newLinkRef, {
+                    color: color,
+                    nombre: nombre,
+                    codigoCorto: codigoCorto,
+                    fecha: new Date().toISOString(),
+                    vistas: 0
+                });
+
+                const baseUrl = 'https://anthoyeje.github.io/flores-personalizados-';
+                const linkLargo = `${baseUrl}?id=${id}`;
+                const linkCorto = `${baseUrl}?c=${codigoCorto}`;
+
+                progress.style.display = 'none';
+                clearInterval(progressInterval);
+
+                linksCreados++;
+                localStorage.setItem('linksCreados', linksCreados);
+                actualizarEstadisticas();
+
+                mensaje.innerHTML = `
+                    <div class="success-container">
+                        <div class="success-icon">✨</div>
+                        <h3>¡Link creado con éxito!</h3>
+                        
+                        <div class="link-card">
+                            <div class="link-value" id="linkCompleto">${linkLargo}</div>
+                            <button class="copy-btn" onclick="copiarLink('${linkLargo}', this)">
+                                📋 Copiar Link
+                            </button>
+                        </div>
+
+                        <div class="action-buttons">
+                            <a href="${linkLargo}" target="_blank" class="action-btn">
+                                🌸 Abrir Link
+                            </a>
+                        </div>
+                        
+                        <div class="social-section">
+                            <p style="color: #ffd700; margin-bottom: 10px;">Sígueme en TikTok:</p>
+                            <a href="https://vm.tiktok.com/ZSHWvWoSgPaGx-5S0k5/" target="_blank" class="tiktok-btn">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+                                </svg>
+                                @ᴋɪɴɢ ᴛᴏɴʏ ʜxᴘ
+                            </a>
+                        </div>
+                    </div>
+                `;
+                
+                btn.style.display = 'block';
+                mostrarNotificacion('✅ Link creado y listo para compartir', 'success');
+                
+            } catch (error) {
+                progress.style.display = 'none';
+                clearInterval(progressInterval);
+                mensaje.innerHTML = `<span class="error-text">❌ Error: ${error.message}</span>`;
+                btn.style.display = 'block';
+                mostrarNotificacion('❌ Error al crear el link', 'error');
+            }
+        }
+
+        window.copiarLink = function(link, btn) {
+            navigator.clipboard.writeText(link).then(() => {
+                const originalHTML = btn.innerHTML;
+                btn.innerHTML = '<span class="btn-icon">✅</span> ¡Copiado!';
+                btn.style.background = '#10b981';
+                setTimeout(() => {
+                    btn.innerHTML = originalHTML;
+                    btn.style.background = '';
+                }, 2000);
+                mostrarNotificacion('📋 Link copiado al portapapeles', 'success');
+            });
+        };
+
+        window.compartirLink = function(link) {
+            if (navigator.share) {
+                navigator.share({
+                    title: '🌸 Link Floral',
+                    text: '¡Mira este hermoso regalo floral!',
+                    url: link
+                }).catch(() => {});
+            } else {
+                copiarLink(link, document.querySelector('.action-btn.share'));
+            }
+        };
+
+        function mostrarNotificacion(texto, tipo) {
+            const notif = document.createElement('div');
+            notif.className = `notification ${tipo}`;
+            notif.textContent = texto;
+            document.body.appendChild(notif);
+            
+            setTimeout(() => notif.classList.add('show'), 100);
+            setTimeout(() => {
+                notif.classList.remove('show');
+                setTimeout(() => notif.remove(), 300);
+            }, 3000);
+        }
+
+        function actualizarEstadisticas() {
+            document.getElementById('statsLinks').textContent = linksCreados;
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            actualizarEstadisticas();
+            
+            document.getElementById('crearBtn').addEventListener('click', crearLink);
+
+            document.getElementById('color').addEventListener('change', (e) => {
+                const customPicker = document.getElementById('colorCustom');
+                const preview = document.getElementById('colorPreview');
+                if (e.target.value) {
+                    customPicker.style.display = 'none';
+                    const selectedOption = e.target.options[e.target.selectedIndex];
+                    const colorValue = selectedOption.text.split(' - ')[0].replace('#', '');
+                    preview.style.background = '#' + colorValue;
+                } else {
+                    customPicker.style.display = 'block';
+                }
+            });
+
+            document.getElementById('colorCustom').addEventListener('input', (e) => {
+                document.getElementById('colorPreview').style.background = e.target.value;
+            });
+
+            // Partículas de fondo
+            crearParticulas();
+        });
+
+        function crearParticulas() {
+            const container = document.querySelector('.particles');
+            for (let i = 0; i < 20; i++) {
+                const particula = document.createElement('div');
+                particula.className = 'particle';
+                particula.style.left = Math.random() * 100 + '%';
+                particula.style.animationDelay = Math.random() * 5 + 's';
+                particula.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                container.appendChild(particula);
+            }
+        }
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: radial-gradient(circle, #ffd700, transparent);
+            border-radius: 50%;
+            animation: float 15s infinite;
+            opacity: 0.6;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(100vh) scale(0); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-100vh) scale(1); }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 15px;
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(255, 215, 0, 0.05));
+            padding: 20px 40px;
+            border-radius: 20px;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(255, 215, 0, 0.2);
+        }
+
+        .logo-icon {
+            font-size: 2.5em;
+            animation: rotate 4s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .logo-text {
+            text-align: left;
+        }
+
+        .logo-title {
+            font-size: 1.8em;
+            font-weight: bold;
+            background: linear-gradient(45deg, #ffd700, #fff, #ffd700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 2px;
+        }
+
+        .logo-subtitle {
+            font-size: 0.9em;
+            color: #ffd700;
+            opacity: 0.8;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .loading-circle {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255, 215, 0, 0.2);
+            border-top: 4px solid #ffd700;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(255, 215, 0, 0.05));
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            backdrop-filter: blur(10px);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: rgba(255, 255, 255, 0.7);
+            margin-top: 5px;
+        }
+
+        .panel {
+            background: linear-gradient(135deg, rgba(26, 26, 46, 0.95), rgba(22, 33, 62, 0.95));
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            border-radius: 25px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(255, 215, 0, 0.1);
+            backdrop-filter: blur(20px);
+        }
+
+        .panel-title {
+            text-align: center;
+            font-size: 2.2em;
+            background: linear-gradient(45deg, #ffd700, #fff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 30px;
+            font-weight: bold;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+            color: #ffd700;
+            font-weight: 600;
+        }
+
+        .color-selector {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        select, input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.4);
+            color: #fff;
+            font-size: 1em;
+            transition: all 0.3s ease;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: #ffd700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+        }
+
+        #colorPreview {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 3px solid #ffd700;
+            background: linear-gradient(45deg, #ffd700, #ffed4e);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+            flex-shrink: 0;
+        }
+
+        #colorCustom {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 3px solid #ffd700;
+            cursor: pointer;
+            display: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(45deg, #ffd700, #ffed4e);
+            color: #000;
+            border: none;
+            margin-top: 25px;
+            cursor: pointer;
+            font-size: 1.2em;
+            font-weight: bold;
+            border-radius: 15px;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 25px rgba(255, 215, 0, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        button:hover::before {
+            left: 100%;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(255, 215, 0, 0.6);
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            margin-top: 15px;
+            overflow: hidden;
+            display: none;
+        }
+
+        #progress {
+            height: 100%;
+            background: linear-gradient(90deg, #ffd700, #ffed4e);
+            width: 0%;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 15px #ffd700;
+        }
+
+        #mensaje {
+            margin-top: 30px;
+            min-height: 100px;
+        }
+
+        .success-container {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(5, 150, 105, 0.1));
+            border: 2px solid rgba(16, 185, 129, 0.3);
+            border-radius: 20px;
+            padding: 30px;
+        }
+
+        .success-icon {
+            font-size: 3em;
+            text-align: center;
+            margin-bottom: 15px;
+            animation: bounce 1s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .success-container h3 {
+            text-align: center;
+            color: #10b981;
+            margin-bottom: 25px;
+            font-size: 1.5em;
+        }
+
+        .link-card {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .link-card.secondary {
+            opacity: 0.8;
+        }
+
+        .link-label {
+            font-size: 0.9em;
+            color: #ffd700;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .link-value {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 10px;
+            color: #fff;
+            word-break: break-all;
+            font-family: monospace;
+            margin-bottom: 10px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+        }
+
+        .link-value.small {
+            font-size: 0.85em;
+        }
+
+        .copy-btn {
+            width: 100%;
+            padding: 12px;
+            background: #ffd700;
+            margin-top: 0;
+            font-size: 1em;
+        }
+
+        .copy-btn.secondary {
+            background: rgba(255, 215, 0, 0.7);
+        }
+
+        .action-buttons {
+            display: block;
+            margin: 20px 0;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 15px;
+            border-radius: 12px;
+            border: 2px solid #ffd700;
+            text-decoration: none;
+            font-weight: bold;
+            display: block;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            font-size: 1.1em;
+            background: rgba(255, 215, 0, 0.1);
+            color: #ffd700;
+        }
+
+        .action-btn:hover {
+            background: rgba(255, 215, 0, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .social-section {
+            text-align: center;
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 215, 0, 0.2);
+        }
+
+        .tiktok-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 25px;
+            background: linear-gradient(45deg, #00f2ea, #ff0050);
+            color: #fff;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .tiktok-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(255, 0, 80, 0.4);
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            color: #fff;
+            padding: 15px 25px;
+            border-radius: 10px;
+            border: 2px solid;
+            font-weight: bold;
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.success {
+            border-color: #10b981;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+        }
+
+        .notification.error {
+            border-color: #ef4444;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+        }
+
+        .notification.warning {
+            border-color: #f59e0b;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+        }
+
+        .loading-text {
+            color: #ffd700;
+            font-size: 1.2em;
+            text-align: center;
+            display: block;
+        }
+
+        .error-text {
+            color: #ef4444;
+            font-size: 1.1em;
+        }
+
+        @media (max-width: 768px) {
+            .panel {
+                padding: 25px;
+            }
+            
+            .action-buttons {
+                grid-template-columns: 1fr;
+            }
+            
+            .logo {
+                padding: 15px 25px;
+            }
+            
+            .logo-icon {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles"></div>
+    
+    <div class="header">
+        <div class="logo">
+            <div class="logo-icon">✨</div>
+            <div class="logo-text">
+                <div class="logo-title">LINK GENERATOR PRO</div>
+                <div class="logo-subtitle">By ⡷ᴋɪɴɢ ᴛᴏɴʏ ʜxᴘ 👑</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="loading-circle"></div>
+                <div class="stat-value" id="statsLinks">0</div>
+                <div class="stat-label">Links Creados</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">GRATIS</div>
+                <div class="stat-label">100% Gratis</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">∞</div>
+                <div class="stat-label">Sin Límites</div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h1 class="panel-title">Generador de Links Florales 🌸</h1>
+            <p style="text-align: center; color: rgba(255, 215, 0, 0.8); margin-bottom: 20px;">
+                Creado por <strong>⡷ᴋɪɴɢ ᴛᴏɴʏ ʜxᴘ 👑</strong>
+            </p>
+            
+            <div class="form-group">
+                <label for="color">🎨 Color de las Flores</label>
+                <div class="color-selector">
+                    <select id="color">
+                        <option value="">Usa paleta personalizada o selecciona uno</option>
+                        <option value="rojo">#FF0000 - Rojo Pasión</option>
+                        <option value="azul">#0000FF - Azul Sereno</option>
+                        <option value="verde">#008000 - Verde Fresco</option>
+                        <option value="amarillo">#FFFF00 - Amarillo Radiante</option>
+                        <option value="rosa">#FF69B4 - Rosa Romántico</option>
+                        <option value="morado">#800080 - Morado Místico</option>
+                        <option value="naranja">#FFA500 - Naranja Vibrante</option>
+                        <option value="blanco">#FFFFFF - Blanco Puro</option>
+                        <option value="lila">#C8A2C8 - Lila Suave</option>
+                        <option value="turquesa">#40E0D0 - Turquesa Encantador</option>
+                    </select>
+                    <div id="colorPreview"></div>
+                    <input type="color" id="colorCustom" value="#ffd700">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="nombre">💝 Nombre de la Persona</label>
+                <input type="text" id="nombre" placeholder="Escribe un nombre especial..." maxlength="50">
+            </div>
+
+            <button id="crearBtn">✨ Crear Link Mágico</button>
+
+            <div class="progress-container">
+                <div id="progress"></div>
+            </div>
+
+            <div id="mensaje"></div>
+        </div>
+    </div>
+</body>
+</html>
